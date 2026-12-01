@@ -10,26 +10,42 @@ on:
         default: '8.0'
         required: true
         type: string
+      filename:
+        description: 'Qcow2 image filename'
+        default: 'openbsd.qcow2'
+        required: false
+        type: string
+      size:
+        description: 'Qcow2 image size (GB)'
+        default: '20'
+        required: false
+        type: string
+      disklabel:
+        description: 'Disklabel filename'
+        default: 'custom/disklabel'
+        required: false
+        type: string
+      sets:
+        description: 'OpenBSD sets'
+        default: 'all'
+        required: false
+        type: string
+      allow_root_ssh:
+        description: 'Allow root ssh login (yes|no)'
+        default: 'yes'
+        required: false
+        type: string
 
 jobs:
     build-generic:
         uses: hcartiaux/openbsd-cloud-image/.github/workflows/build.yml@main
         with:
             release: ${{inputs.release}}
-            filename: openbsd-generic.qcow2
-            size: 30
-            disklabel: custom/disklabel
-            sets: all
-            allow_root_ssh: no
-    build-min:
-        uses: hcartiaux/openbsd-cloud-image/.github/workflows/build.yml@main
-        with:
-            filename: openbsd-min.qcow2
-            release: ${{inputs.release}}
-            size: 3
-            disklabel: custom/disklabel.cloud
-            sets: -game*.tgz -x*.tgz
-            allow_root_ssh: no
+            filename: ${{inputs.filename}}
+            size: ${{inputs.size}}
+            disklabel: ${{inputs.disklabel}}
+            sets: ${{inputs.sets}}
+            allow_root_ssh: ${{inputs.allow_root_ssh}}
 
     test-generic:
         needs: build-generic
@@ -37,14 +53,8 @@ jobs:
         with:
             filename: openbsd-generic.qcow2
 
-    test-min:
-        needs: build-min
-        uses: hcartiaux/openbsd-cloud-image/.github/workflows/test.yml@main
-        with:
-            filename: openbsd-min.qcow2
-
     release:
-        needs: [test-generic,test-min]
+        needs: [test-generic]
         runs-on: ubuntu-latest
         permissions: write-all
         environment:
@@ -65,17 +75,6 @@ jobs:
         - name: Verify the checksum of openbsd-generic.qcow2
           run: |
             sha256sum -c images/openbsd-generic.qcow2.sha256
-        - uses: actions/download-artifact@v8
-          with:
-            name: openbsd-min.qcow2
-            path: images
-        - uses: actions/download-artifact@v8
-          with:
-            name: openbsd-min.qcow2.sha256
-            path: images
-        - name: Verify the checksum of openbsd-min.qcow2
-          run: |
-            sha256sum -c images/openbsd-min.qcow2.sha256
         - name: Create a new release
           env:
             GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -90,5 +89,3 @@ jobs:
           run: |
             gh release upload "${tag}" images/openbsd-generic.qcow2
             gh release upload "${tag}" images/openbsd-generic.qcow2.sha256
-            gh release upload "${tag}" images/openbsd-min.qcow2
-            gh release upload "${tag}" images/openbsd-min.qcow2.sha256
